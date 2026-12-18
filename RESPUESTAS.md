@@ -67,7 +67,7 @@
 
 - **Error `Access denied for user 'dwes'@'172.19.0.3'` en el Paso 1:**
   - *Causa:* Mi `docker-compose.yml` creaba por defecto el usuario `mi_usuario`, mientras que `config.php` se conectaba con `dwes`.
-  
+
   - *Solución:* Entré en phpMyAdmin (`http://localhost:8000`) como `root` y creé el usuario `dwes` con contraseña `dwes`, otorgándole todos los privilegios sobre la base de datos `mercado_gremio` (`CREATE USER`, `GRANT ALL PRIVILEGES` y `FLUSH PRIVILEGES`).
 
 - **Duplicación de la clase y nombres de variables en `src/Conexion.php`:**
@@ -91,3 +91,4 @@ He utilizado inteligencia artificial (Gemini) como asistente de apoyo durante el
 - Corregir errores de sintaxis, nombres de variables y claves de configuración en `src/Conexion.php`.
 - Consultar cómo estructurar en implementar los métodos en `modelo/ObjetoModelo.php` (Pasos 2 y 4), `modelo/AventureroModelo.php` (Paso 5) y `modelo/MercadoModelo.php` (Pasos 6 y 7), y su posterior revisión
 - Revisar y dar formato a este archivo `RESPUESTAS.md`.
+- Implementar los tags en commits anteriores.
