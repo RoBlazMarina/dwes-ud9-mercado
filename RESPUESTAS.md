@@ -25,3 +25,18 @@
 
   - **Con contraseña `' OR '1'='1`:** La comilla simple cierra el campo de la contraseña y añade una condición `OR '1'='1'` que **siempre se evalúa como verdadera**, devolviendo filas aunque la contraseña no coincida.
 
+### Paso 6 · La compra como transacción
+
+
+
+- **¿Qué ha pasado al marcar *Simular fallo* + *SIN transacción*?**
+
+  - Al no estar envueltas las 4 escrituras en una transacción (`beginTransaction()` / `commit()` / `rollBack()`), cada sentencia `UPDATE` / `INSERT` se ejecuta en modo *autocommit* y queda guardada de forma permanente nada más lanzarse. Cuando ocurre el fallo a mitad de la operación, los cambios anteriores **no se deshacen**: Lío pierde el oro (y se descuenta el stock), pero el objeto no entra en su zurrón ni se registra la compra, dejando la base de datos en un **estado inconsistente**.
+
+
+
+---
+
+
+
+## Capturas de los pasos funcionando

@@ -199,16 +199,102 @@ if ($conTransaccion) {
         $esperada  = ['nombre', 'tipo', 'rareza', 'precio', 'stock', 'descripcion'];
 
         // TODO 7.1 · Abre el fichero con fopen() en modo lectura.
+
+        $f = fopen($ruta, 'r');
+        if ($f === false) {
+            throw new DomainException('No se ha podido abrir el fichero CSV.');
+        }
+
         // TODO 7.2 · Lee la cabecera con fgetcsv($f, null, ';', '"', '') y quítale el BOM
         //            (preg_replace('/^\xEF\xBB\xBF/', '', ...)). Si no es $esperada → DomainException.
+        
+        $cabecera = fgetcsv($f, null, ';', '"', '');
+        if ($cabecera === false) {
+            fclose($f);
+            throw new DomainException('El fichero CSV está vacío.');
+        }
+        $cabecera[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $cabecera[0]);
+        $cabecera    = array_map('trim', $cabecera);
+        if ($cabecera !== $esperada) {
+            fclose($f);
+            throw new DomainException('Cabecera CSV no válida. Se esperaba: ' . implode(';', $esperada));
+        }
+
         // TODO 7.3 · Prepara UNA vez el INSERT ... AS n ON DUPLICATE KEY UPDATE ...
+        
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO objetos (nombre, tipo, rareza, precio, stock, descripcion)
+            VALUES (:nombre, :tipo, :rareza, :precio, :stock, :descripcion) AS n
+            ON DUPLICATE KEY UPDATE
+                tipo        = n.tipo,
+                rareza      = n.rareza,
+                precio      = n.precio,
+                stock       = n.stock,
+                descripcion = n.descripcion'
+        );
+
         // TODO 7.4 · beginTransaction() y recorre el resto de líneas con fgetcsv():
         //              - salta las líneas en blanco ([null])
         //              - valida con ObjetoModelo::validar(array_combine($esperada, $campos))
         //              - si hay errores, añádelos a $resultado['errores'] con el número de línea
         //              - si no, execute(); rowCount() = 1 insertado, 2 actualizado
+        
+        $linea = 1;
+        $this->pdo->beginTransaction();
+        try {
+            while (($campos = fgetcsv($f, null, ';', '"', '')) !== false) {
+                $linea++;
+                if ($campos === [null]) {
+                    continue;
+                }
+                if (count($campos) !== count($esperada)) {
+                    $resultado['errores'][] = "Línea {$linea}: número de columnas incorrecto.";
+                    continue;
+                }
+
+                [$d, $errores] = ObjetoModelo::validar(array_combine($esperada, $campos));
+                if ($errores !== []) {
+                    $resultado['errores'][] = "Línea {$linea}: " . implode(' ', $errores);
+                    continue;
+                }
+
+                $stmt->execute([
+                    ':nombre'      => $d['nombre'],
+                    ':tipo'        => $d['tipo'],
+                    ':rareza'      => $d['rareza'],
+                    ':precio'      => $d['precio'],
+                    ':stock'       => $d['stock'],
+                    ':descripcion' => $d['descripcion'] === '' ? null : $d['descripcion'],
+                ]);
+
+                $afectadas = $stmt->rowCount();
+                if ($afectadas === 1) {
+                    $resultado['insertados']++;
+                } elseif ($afectadas === 2) {
+                    $resultado['actualizados']++;
+                }
+            }
+        
         // TODO 7.5 · fclose(). Si hubo algún error → rollBack() y pon los contadores a 0;
         //            si no → commit().
-        throw new Pendiente('Paso 7: completa MercadoModelo::importarCsv()');
+        fclose($f);
+            if ($resultado['errores'] !== []) {
+                $this->pdo->rollBack();
+                $resultado['insertados']   = 0;
+                $resultado['actualizados'] = 0;
+            } else {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $ex) {
+            if (is_resource($f)) {
+                fclose($f);
+            }
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $ex;
+        }
+
+        return $resultado;
     }
 }
